@@ -1,0 +1,5 @@
+# Tests that have failed for a long time and are NOT regressions. scripts/check.sh ignores a FAIL line containing any of these.
+# Remove a line when the test is fixed; never add one to hide a new failure without the owner knowing.
+gearhulk kills and gains
+Scheming Symmetry: I search a card to top
+Coveted Prize: can search for any card

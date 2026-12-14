@@ -107,7 +107,7 @@ textarea{width:100%;min-height:220px;background:var(--panel);border:1px solid va
 .missing{border:1px solid var(--bad);border-radius:8px;padding:10px 12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel)}
 .missing b{color:var(--bad)}
 .brbox{border:1px solid var(--line,var(--soft));border-radius:8px;padding:12px 14px;margin:0 0 12px;background:var(--panel);display:grid;gap:8px}
-.brbox h4{margin:0;font-size:1rem}.brbox .brover{color:var(--warn)}
+.brbox h4{margin:0;font-size:1rem}.brbox .cutlist{margin:4px 0 6px;padding-left:22px}.brbox .cutlist li{margin:3px 0}.brbox .warn{color:var(--warn);font-size:.86rem}.brbox .chip[aria-pressed=true]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}.brbox .brover{color:var(--warn)}
 .brbox table{width:100%;border-collapse:collapse}.brbox td{padding:6px 4px;border-top:1px solid var(--soft);vertical-align:top;font-size:.88rem}
 .brbox td.lv{white-space:nowrap;font-family:var(--mono);font-size:.78rem}.brbox .hi{color:var(--warn);font-weight:600}.brbox .okc{color:var(--good)}
 .brbox ul{margin:4px 0 0;padding-left:18px}.brbox .fix{border-left:3px solid var(--warn);padding:4px 10px;font-size:.88rem}
@@ -709,6 +709,29 @@ function fixesFor(a,b){const out=[];b=+b;const fast=a.fm||[],cb=a.combos||[...a.
     if(a.et.length>=2)out.push(`Cut extra-turn cards down to 1 (now ${a.et.length}): ${a.et.join(', ')}`);
     if(cb.length)out.push(`Break ${cb.length===1?'this combo':'these '+cb.length+' combos'} by cutting one piece of each: `+cb.map(r=>r[0]+' + '+r[1]).join('; '))}
   return out}
+/** b56: which cards to cut to reach bracket b — concrete names, least-played-with-this-commander first.
+ *  Order: mass land denial → combos (fewest cuts that break every combo, preferring a card that is also over another limit) → fast mana → Game Changers over the limit → extra-turn cards beyond one. */
+function cutPlan(d,a,b){b=+b;const st=statsFor(d),cmd=new Set(commanderNames(d));const isCmd=n=>cmd.has(norm(n))||cmd.has(norm(n.split(' // ')[0]));
+  const val=n=>{const x=st[norm(n)]||st[norm(n.split(' // ')[0])];return x?{v:(x.s||0)*100+pct(x.d,x.p)*0.6,pc:Math.round(pct(x.d,x.p))}:{v:-1e3,pc:null}}; /* not in EDHREC's lists for this commander = first to go */
+  const by=(x,y)=>val(x).v-val(y).v||x.localeCompare(y);const cuts=new Map(),notes=[];const cut=(n,why)=>{if(!cuts.has(n))cuts.set(n,[]);cuts.get(n).push(why)};const gone=n=>cuts.has(n);
+  const inList=n=>a.gc.includes(n)||a.et.includes(n)||a.mld.includes(n);
+  if(b<5)for(const n of a.mld){if(isCmd(n))notes.push(`${n} is your commander and is mass land denial — this deck cannot go below Bracket 5 with it.`);else cut(n,'mass land denial')}
+  if(b<=3){const all=d=>[...new Set([...(S.decks[d.slug]?.list||[]),d.name])];const names=all(d);const find=x=>names.find(n=>norm(n)===norm(x)||norm(n.split(' // ')[0])===norm(x))||x;
+    let open=(a.combos||[]).map(r=>({a:find(r[0]),b:find(r[1]),r})).filter(c=>!gone(c.a)&&!gone(c.b));
+    for(const c of open)if(isCmd(c.a)&&isCmd(c.b))notes.push(`${c.a} + ${c.b} are both commanders and form a combo — it cannot be broken by a cut.`);
+    open=open.filter(c=>!(isCmd(c.a)&&isCmd(c.b)));
+    while(open.length){const cnt=new Map();for(const c of open)for(const n of [c.a,c.b])if(!isCmd(n))cnt.set(n,(cnt.get(n)||0)+1);
+      const pick=[...cnt.keys()].sort((x,y)=>cnt.get(y)-cnt.get(x)||(inList(y)-inList(x))||by(x,y))[0];if(!pick)break;
+      const hit=open.filter(c=>c.a===pick||c.b===pick);cut(pick,`breaks ${hit.length===1?'the combo':hit.length+' combos'} with ${[...new Set(hit.map(c=>c.a===pick?c.b:c.a))].join(', ')}`);open=open.filter(c=>!hit.includes(c))}}
+  const fmAllowed=b>=5?99:b===4?3:0;const fmLeft=(a.fm||[]).filter(n=>!gone(n)).sort(by);
+  for(const n of fmLeft.slice(0,Math.max(0,fmLeft.length-fmAllowed))){if(isCmd(n))notes.push(`${n} is your commander and a fast-mana Game Changer.`);else cut(n,b<=3?`fast-mana Game Changer (none allowed in Bracket ${b})`:'fast-mana Game Changer over the limit of 3')}
+  const gcAllowed=b>=5?999:b===4?6:b===3?3:0;const cmdGC=a.gc.filter(isCmd);if(cmdGC.length>gcAllowed)notes.push(`${cmdGC.join(', ')} ${cmdGC.length===1?'is your commander and a Game Changer':'are your commanders and Game Changers'} — Bracket ${b} is out of reach without changing commander.`);
+  const gcLeft=a.gc.filter(n=>!gone(n)&&!isCmd(n)).sort(by);const over=gcLeft.length+cmdGC.length-gcAllowed;
+  for(const n of gcLeft.slice(0,Math.max(0,over)))cut(n,gcAllowed?`Game Changer over the limit of ${gcAllowed}`:`Game Changer (none allowed in Bracket ${b})`);
+  if(b<=3){const etLeft=a.et.filter(n=>!gone(n)&&!isCmd(n)).sort(by);const keepN=a.et.some(isCmd)?0:1;for(const n of etLeft.slice(0,Math.max(0,etLeft.length-keepN)))cut(n,'extra-turn card (at most one)')}
+  const rows=[...cuts].map(([n,why])=>({n,why,...val(n)}));
+  const keepGC=a.gc.filter(n=>!gone(n)),keepET=a.et.filter(n=>!gone(n));
+  return{rows,notes,keepGC,keepET,ranked:Object.keys(st).length>0}}
 const GUILD={W:'Mono-White',U:'Mono-Blue',B:'Mono-Black',R:'Mono-Red',G:'Mono-Green',C:'Colourless',WU:'Azorius',UB:'Dimir',BR:'Rakdos',RG:'Gruul',WG:'Selesnya',WB:'Orzhov',UR:'Izzet',BG:'Golgari',WR:'Boros',UG:'Simic',WUB:'Esper',UBR:'Grixis',BRG:'Jund',WRG:'Naya',WUG:'Bant',WBG:'Abzan',WUR:'Jeskai',UBG:'Sultai',WBR:'Mardu',URG:'Temur',UBRG:'Glint (no W)',WBRG:'Dune (no U)',WURG:'Ink (no B)',WUBG:'Witch (no R)',WUBR:'Yore (no G)',WUBRG:'Five-colour'};
 const WUBRG='WUBRG';
 function ciOrd(ci){return (ci&&ci.length?[...ci]:['C']).sort((a,b)=>WUBRG.indexOf(a)-WUBRG.indexOf(b)).join('')}
@@ -923,12 +946,21 @@ function renderBracketBox(d){const el=$('#brbox');if(!el)return;const dk=S.decks
   const moved=a.dec==='4'?'<div class="note"><b>Bracket 4 changed on 14 Dec 2026.</b> It is now High-Power: up to 6 Game Changers (3 of them fast mana), combos and extra turns allowed, no mass land denial. What used to be Bracket 4 (no limits) is now Bracket 5 — move this deck there if that is what you meant.</div>':'';
   const item=(r)=>r.k==='combo'?`<ul>${r.items.map(x=>`<li>${esc(x[0])} + ${esc(x[1])} → ${esc(x[3])} <span class="note">${x[2]!=null?'· needs '+x[2]+' mana'+(x[2]<=4?' (early)':''):''} · <a href="https://commanderspellbook.com/combo/${encodeURIComponent(x[4])}/" target="_blank" rel="noopener">Spellbook</a></span></li>`).join('')}</ul>`:`<div>${r.items.map(esc).join(', ')}</div>`;
   const rows=a.rows.map(r=>`<tr><td class="lv ${r.lvl>2&&r.lvl>(+a.dec||5)?'hi':r.items.length?'':'okc'}">${r.items.length?(r.lvl>2?'→ B'+r.lvl:'ok'):'✓ none'}</td><td><b>${r.label}${r.items.length?' ('+r.items.length+')':''}</b>${r.items.length?item(r):''}<div class="note">${esc(r.rule)}</div></td></tr>`).join('');
-  const fixes=a.over?fixesFor(a,a.dec):[];
+  S.brTarget=S.brTarget||{};const lows=['2','3','4'].filter(b=>+b<+a.det);let tgt=S.brTarget[d.slug];if(tgt&&!lows.includes(tgt))tgt=null;if(!tgt&&a.over)tgt=a.dec;
+  const fixes=tgt?fixesFor(a,tgt):[];const plan=tgt?cutPlan(d,a,tgt):null;
+  const planHtml=!plan?'':`<div class="fix" id="brplan"><b>To fit ${bl(tgt)}:</b><ul>${fixes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+     ${plan.rows.length?`<b>Suggested cuts (${plan.rows.length})</b> <span class="note">${plan.ranked?'— where there is a choice, the card played least with this commander on EDHREC goes first':'— no EDHREC data for this commander, so choices are alphabetical'}</span>
+     <ol class="cutlist">${plan.rows.map(r=>`<li><b>${esc(r.n)}</b> <span class="note">— ${esc(r.why.join('; '))}${plan.ranked?(r.pc==null?' · not in EDHREC’s lists for this commander':' · in '+r.pc+'% of decks'):''}</span></li>`).join('')}</ol>`:''}
+     ${plan.keepGC.length?`<div class="note">Game Changers you keep (${plan.keepGC.length}): ${esc(plan.keepGC.join(', '))}</div>`:''}${plan.keepET.length&&+tgt<=3?`<div class="note">Extra-turn card you keep: ${esc(plan.keepET.join(', '))}</div>`:''}
+     ${plan.notes.map(n=>`<div class="warn">${esc(n)}</div>`).join('')}
+     ${plan.rows.length?`<div class="note">That leaves ${plan.rows.length} open slot${plan.rows.length===1?'':'s'}. The EDHREC picks tab lists replacements; a replacement that is itself a Game Changer or a combo piece would undo the cut.</div>`:''}</div>`;
+  const aim=lows.length?`<div class="row" id="braim" style="flex-wrap:wrap;align-items:center"><span class="note">What would I cut to make it</span>${lows.map(b=>`<button class="chip sm" data-aim="${b}" aria-pressed="${tgt===b}">Bracket ${b} · ${BR_NAME[b]}</button>`).join('')}<span class="note">?</span></div>`:'';
   const caveats=[a.pending?`Still checking ${a.pending} card${a.pending>1?'s':''} for Game Changer status…`:'',!a.combosReady?(CB.err?'Combo list unavailable ('+esc(CB.err)+'), so two-card combos are not counted.':'Loading the combo list…'):''].filter(Boolean);
   el.innerHTML=`<div class="brbox">${status}${head}<table>${rows}</table>
-   ${fixes.length?`<div class="fix"><b>To fit ${bl(a.dec)}:</b><ul>${fixes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="row"><button class="chip" id="brmove">Move it to ${bl(a.det)}</button></div>`:''}
+   ${aim}${planHtml}${a.over?`<div class="row"><button class="chip" id="brmove">Move it to ${bl(a.det)}</button></div>`:''}
    ${caveats.length?`<div class="note">${caveats.join(' ')}</div>`:''}${moved}
    <div class="note">Counted from the official Commander Brackets criteria (beta update of 14 Dec 2026). Two-card combos come from Commander Spellbook${CB.n?' ('+CB.n.toLocaleString()+' combos)':''}. The brackets also weigh intent and how fast games end, so treat this as the minimum.</div></div>`;
+  el.querySelectorAll('[data-aim]').forEach(b=>b.onclick=()=>{S.brTarget[d.slug]=S.brTarget[d.slug]===b.dataset.aim&&!a.over?null:b.dataset.aim;renderBracketBox(d);$('#brplan')?.scrollIntoView({block:'nearest'})});
   $('#brmove')?.addEventListener('click',async()=>{await saveDeck(d.slug,{bracket:a.det});buildIndex();S.cur=S.index.find(x=>x.slug===d.slug)||d;const sel=$('#brsel');if(sel)sel.value=a.det;brHint(S.cur);renderBracketBox(S.cur)})}
 /** change the commander (new card, flavour/alt-art name, or just a different printing) without losing the list, shortlist or history */
 function openCmdEdit(d){const box=$('#cmdedit');if(!box.hidden){box.hidden=true;return}box.hidden=false;const dk=S.decks[d.slug]||{};const pr=dk.cmdrPrint||'';

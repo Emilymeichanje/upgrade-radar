@@ -10,12 +10,12 @@ const card=(name,x={})=>({object:'card',name,mana_cost:'{1}',type_line:/Forest/.
   if(u.includes('/cards/named')){const n=u.split('exact=')[1].replace(/\+/g,' ');return r.fulfill({json:card(n)})}
   return r.fulfill({status:404,json:{}})});
  await ctx.route(/open\.er-api\.com/,r=>r.fulfill({json:{rates:{SGD:1.25}}}));await ctx.route(/edhrec|fonts\.g|img\.test/,r=>r.fulfill({status:404,body:''}));
- await ctx.route(/data\/combos\.json/,r=>r.fulfill({json:{n:0,timestamp:'t',c:[]}}));
+ await ctx.route(/data\/combos\.json/,r=>r.fulfill({json:{n:2,timestamp:'t',c:[['Sanguine Bond','Exquisite Blood',8,'Infinite lifeloss','8','P'],['Sanguine Bond','Vito Thing',5,'Infinite lifegain','9','P']]}}));
  const L=(cm,extra)=>[cm,...extra,'Sol Ring',...Array(60).fill('Forest')];const D=(cm,extra,bracket='2')=>({bracket,list:L(cm,extra),updatedAt:'2026-10-01T00:00:00Z'});
  const decks={'silverquill-the-disputant':D('Silverquill, the Disputant',['Rhystic Study','Smothering Tithe','Mana Vault']),
   'quintorius-history-chaser':D('Quintorius, History Chaser',['Rhystic Study','Smothering Tithe','Cyclonic Rift','Demonic Tutor','Necropotence','Farewell','Humility']),
   'zimone-infinite-analyst':D('Zimone, Infinite Analyst',['Armageddon']),
-  'rootha-mastering-the-moment':D('Rootha, Mastering the Moment',['Time Warp','Temporal Manipulation']),
+  'rootha-mastering-the-moment':D('Rootha, Mastering the Moment',['Time Warp','Temporal Manipulation','Sanguine Bond','Exquisite Blood','Vito Thing']),
   'dina-essence-brewer':D('Dina, Essence Brewer',['Consecrated Sphinx','Time Warp']),
   'lyse-hext':D('Lyse Hext',['Mana Vault','Chrome Mox','Mox Diamond','Grim Monolith'],'4'),
   'witherbloom-the-balancer':D('Witherbloom, the Balancer',['Griselbrand']),
@@ -43,4 +43,18 @@ const card=(name,x={})=>({object:'card',name,mana_cost:'{1}',type_line:/Forest/.
  await pg.click('#nav-decks');await pg.waitForSelector('.deck[data-slug="radagast-the-brown"]',{timeout:8000}).catch(async()=>{await pg.goBack();await pg.waitForSelector('.deck[data-slug="radagast-the-brown"]')});await pg.click('.deck[data-slug="radagast-the-brown"]');await pg.waitForSelector('#brhint');
  await pg.evaluate(()=>{const t=[...document.querySelectorAll('[role=tab]')].find(x=>/Your list/.test(x.textContent));t&&t.click()});await pg.waitForSelector('.brbox h4');await pg.waitForTimeout(400);
  box=await pg.textContent('.brbox');ok('a deck set to 4 is told that Bracket 4 changed meaning',/Bracket 4 \(High-Power\) — (fits|set by you)/.test(box)&&/Bracket 4 changed on 14 Dec 2026/.test(box),box.slice(0,300));
+ // --- what would I cut to reach bracket X
+ const open=async slug=>{await pg.click('#nav-decks');await pg.waitForSelector(`.deck[data-slug="${slug}"]`,{timeout:8000}).catch(async()=>{await pg.goBack();await pg.waitForSelector(`.deck[data-slug="${slug}"]`)});await pg.click(`.deck[data-slug="${slug}"]`);await pg.waitForSelector('#brhint');await pg.evaluate(()=>{const t=[...document.querySelectorAll('[role=tab]')].find(x=>/Your list/.test(x.textContent));t&&t.click()});await pg.waitForSelector('.brbox h4');await pg.waitForTimeout(400)};
+ const plan=async b=>{await pg.click(`[data-aim="${b}"]`);await pg.waitForTimeout(200);return {cuts:await pg.$$eval('#brplan .cutlist li',e=>e.map(x=>x.textContent)),txt:await pg.textContent('#brplan')}};
+ await open('quintorius-history-chaser');const aims=await pg.$$eval('[data-aim]',e=>e.map(x=>x.dataset.aim));ok('a Bracket 5 deck offers targets 2, 3 and 4',aims.join()==='2,3,4',aims.join());
+ let pl=await plan('3');ok('7 Game Changers → Bracket 3: names exactly 4 to cut and the 3 kept',pl.cuts.length===4&&pl.cuts.every(c=>/Game Changer over the limit of 3/.test(c))&&/Game Changers you keep \(3\)/.test(pl.txt)&&/4 open slots/.test(pl.txt),JSON.stringify(pl.cuts).slice(0,300));
+ const GCs=['Rhystic Study','Smothering Tithe','Cyclonic Rift','Demonic Tutor','Necropotence','Farewell','Humility'];const named=GCs.filter(n=>pl.txt.split('Game Changers you keep')[0].includes(n)).length+GCs.filter(n=>pl.txt.split('Game Changers you keep')[1].includes(n)).length;ok('every Game Changer is either cut or kept, none twice',named===7,String(named));
+ pl=await plan('4');ok('→ Bracket 4: one cut (limit 6)',pl.cuts.length===1&&/limit of 6/.test(pl.cuts[0]),JSON.stringify(pl.cuts));
+ pl=await plan('2');ok('→ Bracket 2: all seven',pl.cuts.length===7&&/none allowed in Bracket 2/.test(pl.cuts[0]),String(pl.cuts.length));
+ await open('rootha-mastering-the-moment');pl=await plan('3');
+ ok('two combos sharing a card are broken with ONE cut, and one of two extra-turn cards goes',pl.cuts.length===2&&pl.cuts.some(c=>/^Sanguine Bond — breaks 2 combos with/.test(c)&&/Exquisite Blood/.test(c)&&/Vito Thing/.test(c))&&pl.cuts.some(c=>/(Time Warp|Temporal Manipulation) — extra-turn card/.test(c))&&/Extra-turn card you keep: (Time Warp|Temporal Manipulation)/.test(pl.txt),JSON.stringify(pl.cuts));
+ await open('silverquill-the-disputant');pl=await plan('3');ok('fast mana is what goes for Bracket 3 (Mana Vault), the other two Game Changers stay',pl.cuts.length===1&&/^Mana Vault — fast-mana Game Changer \(none allowed in Bracket 3\)/.test(pl.cuts[0])&&/Game Changers you keep \(2\)/.test(pl.txt),JSON.stringify(pl.cuts));
+ await open('lyse-hext');pl=await plan('4');ok('4 fast mana → Bracket 4: one fast-mana cut',pl.cuts.length===1&&/fast-mana Game Changer over the limit of 3/.test(pl.cuts[0]),JSON.stringify(pl.cuts));
+ await open('dina-essence-brewer');ok('a deck already at Bracket 2 offers no target',(await pg.$$('[data-aim]')).length===0);
+ await pg.setViewportSize({width:390,height:800});await open('quintorius-history-chaser');await plan('3');const over=await pg.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);ok('fits a phone screen',over<=1,String(over));if(process.env.SHOT){await pg.locator('#braim').scrollIntoViewIfNeeded();await pg.screenshot({path:process.env.SHOT})}
  console.log('errors',JSON.stringify(errs));await b.close()})();

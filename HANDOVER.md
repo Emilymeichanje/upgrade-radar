@@ -26,6 +26,7 @@ Advisor, not assistant. First sentence must challenge an assumption or expose a 
 Last deploys (full notes: `grep -n "v158" docs/HISTORY.md`):
 | Version | What changed |
 |---|---|
+| 2026‑12‑15 (dashboard) | Cut planner: in a deck's bracket box, pick a lower bracket and get the named cards to cut (`cutPlan`), least-played-with-this-commander first. |
 | 2026‑12‑15 (dashboard) | Bracket check rewritten for the Commander Brackets update of 14 Dec 2026: five brackets (4 = High-Power, 5 = Unlimited), fast-mana Game Changers, any two-card combo → 4, mass land denial → 5, 2+ extra-turn cards → 4; ten cards added to and four removed from the Game Changers list (`GC_ADD` / `GC_DEL` in `index.html` — edit them at the next update). `tests/ui/brackets.js`. |
 | 2026‑12‑14 (dashboard) | **New sets** panel with one Update button: upcoming / recent sets, new cards per deck, mechanics, engine check of every new card, report to hand to Claude. `tests/ui/sets.js`. Not yet run against the real Scryfall by the owner. |
 | v158 | "As this enters, choose a color" now asks the player. Browser test for the new prompts (`tests/ui/b50.js`). All 135 audit-flagged lines played and confirmed working. |

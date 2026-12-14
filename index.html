@@ -252,7 +252,7 @@ details.sum>summary b{font-family:var(--mono);font-size:1.05rem}
     <button class="chip" id="theme" title="Switch between light, dark and system theme">Theme: system</button>
   </div>
   <div class="search"><input type="search" id="q" placeholder="Search decks: name, colors (e.g. WUB), bracket, tag" aria-label="Search decks" autocomplete="off"><label class="note" for="sort">Sort</label><select id="sort"><option value="name">Name A–Z</option><option value="updated">Last updated</option><option value="decks">EDHREC popularity</option><option value="price">Cost (high → low)</option><option value="colors">Colours</option></select><span class="note" id="cap"></span></div>
-  <div class="filters" id="filters" aria-label="Filter decks"><span class="fl">Bracket</span><button class="chip sm" aria-pressed="true" data-b="2">2</button><button class="chip sm" aria-pressed="true" data-b="3">3</button><button class="chip sm" aria-pressed="true" data-b="4">4</button><button class="chip sm" aria-pressed="true" data-b="cEDH">cEDH</button>
+  <div class="filters" id="filters" aria-label="Filter decks"><span class="fl">Bracket</span><button class="chip sm" aria-pressed="true" data-b="2">2</button><button class="chip sm" aria-pressed="true" data-b="3">3</button><button class="chip sm" aria-pressed="true" data-b="4">4</button><button class="chip sm" aria-pressed="true" data-b="5">5</button><button class="chip sm" aria-pressed="true" data-b="cEDH">cEDH</button>
    <span class="fl">Colour</span><button class="chip sm cpip" data-c="W" aria-pressed="false" title="White"><i class="pip W"></i></button><button class="chip sm cpip" data-c="U" aria-pressed="false" title="Blue"><i class="pip U"></i></button><button class="chip sm cpip" data-c="B" aria-pressed="false" title="Black"><i class="pip B"></i></button><button class="chip sm cpip" data-c="R" aria-pressed="false" title="Red"><i class="pip R"></i></button><button class="chip sm cpip" data-c="G" aria-pressed="false" title="Green"><i class="pip G"></i></button><button class="chip sm cpip" data-c="C" aria-pressed="false" title="Colourless"><i class="pip C"></i></button><select id="cmode" aria-label="Colour match"><option value="any">includes</option><option value="exact">exactly</option><option value="within">within</option></select><button class="chip sm" id="fclear" hidden>Clear</button></div>
   <div id="addpanel" class="panel" hidden></div>
   <div id="bulkpanel" class="panel" hidden></div>
@@ -283,7 +283,7 @@ const FACE_SEP=/\s+\/\/?\s+|\s*(?<!\/)\/(?!\/)\s*/;
 const norm0=n=>String(n||'').split(FACE_SEP)[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const norm=n=>{const k=norm0(n);return ALIAS[k]||k};
 
-const S={snap:null,index:[],decks:{},db:null,uid:null,since:null,brackets:new Set(['2','3','4','cEDH']),colors:new Set(),cmode:'any',q:'',cur:null,tab:'new',
+const S={snap:null,index:[],decks:{},db:null,uid:null,since:null,brackets:new Set(['2','3','4','5','cEDH']),colors:new Set(),cmode:'any',q:'',cur:null,tab:'new',
   live:{},scry:{},cmdr:{},reprints:false};
 
 // ---------- roles (use-case heuristics) ----------
@@ -425,7 +425,7 @@ async function cardsNamedNet(names){ // batch via /cards/collection (75 per call
     await sleep(120)}
   return out;
 }
-function slim(c){const f=c.card_faces?.[0]||{},f2=c.card_faces?.[1]||{};return{/* back face of a double-faced card: without these the playtest transformed a card but kept the front's stats and picture */mana2:!c.mana_cost&&f2.mana_cost||'',power2:f2.power,toughness2:f2.toughness,loyalty2:f2.loyalty,img2:f2.image_uris?.small||'',name:c.name,mana:c.mana_cost||f.mana_cost||'',type:c.type_line||f.type_line||'',oracle:c.oracle_text||c.card_faces?.map(x=>x.oracle_text).join('\n//\n')||'',set:c.set_name,setcode:c.set,date:c.released_at,ci:c.color_identity||[],img:c.image_uris?.small||f.image_uris?.small||'',uri:c.scryfall_uri,rank:c.edhrec_rank,price:c.prices?.usd,usd:c.prices?.usd!=null?+c.prices.usd:null,gc:!!c.game_changer,border:c.border_color,fx:c.frame_effects||[],promo:!!c.promo,full:!!c.full_art,cn:c.collector_number,imgN:c.image_uris?.normal||f.image_uris?.normal||'',artc:c.image_uris?.art_crop||f.image_uris?.art_crop||'',loyalty:c.loyalty??f.loyalty,cmc:c.cmc,power:c.power??f.power,toughness:c.toughness??f.toughness,keywords:c.keywords||[]}}
+function slim(c){const f=c.card_faces?.[0]||{},f2=c.card_faces?.[1]||{};return{/* back face of a double-faced card: without these the playtest transformed a card but kept the front's stats and picture */mana2:!c.mana_cost&&f2.mana_cost||'',power2:f2.power,toughness2:f2.toughness,loyalty2:f2.loyalty,img2:f2.image_uris?.small||'',name:c.name,mana:c.mana_cost||f.mana_cost||'',type:c.type_line||f.type_line||'',oracle:c.oracle_text||c.card_faces?.map(x=>x.oracle_text).join('\n//\n')||'',set:c.set_name,setcode:c.set,date:c.released_at,ci:c.color_identity||[],img:c.image_uris?.small||f.image_uris?.small||'',uri:c.scryfall_uri,rank:c.edhrec_rank,price:c.prices?.usd,usd:c.prices?.usd!=null?+c.prices.usd:null,gc:gcFix(c.name,c.game_changer),border:c.border_color,fx:c.frame_effects||[],promo:!!c.promo,full:!!c.full_art,cn:c.collector_number,imgN:c.image_uris?.normal||f.image_uris?.normal||'',artc:c.image_uris?.art_crop||f.image_uris?.art_crop||'',loyalty:c.loyalty??f.loyalty,cmc:c.cmc,power:c.power??f.power,toughness:c.toughness??f.toughness,keywords:c.keywords||[]}}
 async function commanderCard(deck){if(S.cmdr[deck.slug])return S.cmdr[deck.slug];
   { const v=cdbGet(deck.name); if(v){S.cmdr[deck.slug]=v.c;return v.c} } /* saved on this device */
   try{const r=await fetchT('https://api.scryfall.com/cards/named?exact='+encodeURIComponent(deck.name),{},8000);if(r.ok){S.cmdr[deck.slug]=slim(await r.json());cdbPut([S.cmdr[deck.slug]]);return S.cmdr[deck.slug]}}catch(e){}return null}
@@ -666,35 +666,48 @@ let rhT=null;function renderHomeSoon(){clearTimeout(rhT);rhT=setTimeout(()=>{if(
 function deckStats(d){const dk=S.decks[d.slug];if(!dk||!dk.list||!dk.list.length)return null;
   const names=[...dk.list];const cmd=commanderNames(d);if(!names.some(n=>cmd.has(norm(n))))names.push(d.name);
   let usd=0,missing=0,known=0;const gc=new Set(),et=new Set(),mld=new Set();
-  for(const n of names){const e=P.m[norm(n)];if(!e){missing++;continue}if(e.u==null)missing++;else{usd+=e.u;known++}if(e.gc)gc.add(n);if(e.et)et.add(n);if(e.mld)mld.add(n)}
+  for(const n of names){const e=P.m[norm(n)];if(!e){missing++;continue}if(e.u==null)missing++;else{usd+=e.u;known++}if(gcFix(n,e.gc))gc.add(n);if(e.et)et.add(n);if(e.mld)mld.add(n)}
   if(!known)return null;return{usd,missing,n:names.length,gc:[...gc],et:[...et],mld:[...mld]}}
 // ---------- two-card combos (Commander Spellbook, refreshed weekly by a GitHub Action) ----------
 const CB={m:null,n:0,ts:null,err:null,p:null};
 function loadCombos(){if(CB.p)return CB.p;CB.p=(async()=>{try{const r=await fetch('data/combos.json?w='+Math.floor(Date.now()/6048e5));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const m=new Map();
     for(const row of j.c||[])for(const k of new Set([row[0],row[1],row[0].split(' // ')[0],row[1].split(' // ')[0]].map(norm))){if(!m.has(k))m.set(k,[]);m.get(k).push(row)}CB.m=m;CB.n=j.n||0;CB.ts=j.timestamp||null}catch(e){CB.err=e.message}renderHomeSoon();if(S.cur&&S.tab==='list')renderBracketBox(S.cur)})();return CB.p}
-const BR_NAME={'1':'Exhibition','2':'Core','3':'Upgraded','4':'Optimized','cEDH':'cEDH'};
-/** Bracket by the official criteria that can be counted (Commander Brackets beta, Oct 2025 update: tutors no longer count).
+const BR_NAME={'1':'Exhibition','2':'Battlecruiser','3':'Clash','4':'High-Power','5':'Unlimited','cEDH':'cEDH'};
+// b55 — Commander Brackets beta update of 2026-12-14 (magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026).
+// Scryfall's game_changer flag is the source for the list; these two sets apply that update's changes at once, because the flag is cached here for up to a week
+// and Scryfall may lag. DELETE an entry when a later update reverses it (check-ins planned: 2027-03-08, 06-21, 10-04, 12-13).
+const GC_ADD=new Set(['Griselbrand','Sylvan Primordial','Entomb','Demonic Consultation','Tainted Pact','Displacer Kitten','Mana Drain','Mox Opal','Mox Amber','Gemstone Caverns'].map(norm0));
+const GC_DEL=new Set(['Biorhythm','Coalition Victory','Consecrated Sphinx','Panoptic Mirror'].map(norm0));
+// the 'Permanent Fast Mana' category of the Game Changers list — Scryfall has no field for it. Sol Ring is not a Game Changer and is always allowed.
+const GC_FAST=new Set(['Ancient Tomb','Chrome Mox',"Gaea's Cradle",'Gemstone Caverns','Grim Monolith',"Lion's Eye Diamond",'Mana Vault',"Mishra's Workshop",'Mox Amber','Mox Diamond','Mox Opal',"Serra's Sanctum"].map(norm0));
+const gcFix=(name,flag)=>{const k=norm0(String(name||'').split(' // ')[0]);return GC_DEL.has(k)?false:GC_ADD.has(k)||!!flag};
+/** Bracket by the official criteria that can be counted (Commander Brackets beta, update of 14 Dec 2026: five brackets, new Bracket 4 'High-Power', old 4 + cEDH = Bracket 5 'Unlimited').
  *  The brackets also judge intent and game speed, so this is a floor, not a ceiling. */
 function assessBracket(d){const dk=S.decks[d.slug]||{};if(!dk.list||!dk.list.length)return null;
   const cmd=commanderNames(d);const all=[...new Set([...dk.list,d.name])];const names=new Set([...all.map(norm),...all.map(n=>norm(n.split(' // ')[0])),...cmd]);
-  let pending=0;const gc=[],mld=[],et=[];for(const n of all){const e=P.m[norm(n)];if(!e){pending++;continue}if(e.gc)gc.push(n);if(e.mld)mld.push(n);if(e.et)et.push(n)}
+  let pending=0;const gc=[],mld=[],et=[];for(const n of all){const e=P.m[norm(n)];if(!e){pending++;if(gcFix(n,false))gc.push(n);continue}if(gcFix(n,e.gc))gc.push(n);if(e.mld)mld.push(n);if(e.et)et.push(n)}
+  const fm=gc.filter(n=>GC_FAST.has(norm0(n.split(' // ')[0])));
   const combos=[];if(CB.m){const seen=new Set();for(const n of names)for(const r of CB.m.get(n)||[]){const id=r[0]+'|'+r[1];const has=n=>names.has(norm(n))||names.has(norm(n.split(' // ')[0]));if(!seen.has(id)&&has(r[0])&&has(r[1])){seen.add(id);combos.push(r)}}}
   const early=combos.filter(r=>r[2]!=null&&r[2]<=4),late=combos.filter(r=>!early.includes(r));
   const rows=[
-    {k:'gc',label:'Game Changers',items:gc,lvl:gc.length>3?4:gc.length?3:2,rule:'Bracket 2: none · Bracket 3: up to 3 · Bracket 4: any number'},
-    {k:'combo',label:'Two-card infinite combos',items:combos,lvl:early.length?4:late.length?3:2,rule:'Bracket 2: none · Bracket 3: none that can go off early (Spellbook: assembled with 4 or less mana) · Bracket 4: any'},
-    {k:'mld',label:'Mass land denial',items:mld,lvl:mld.length?4:2,rule:'Not allowed below Bracket 4'},
-    {k:'et',label:'Extra-turn cards',items:et,lvl:et.length>=3?4:2,rule:'Brackets 2–3: a few, never chained or looped (3+ cards counts as chaining here)'}];
+    {k:'gc',label:'Game Changers',items:gc,lvl:gc.length>6?5:gc.length>3?4:gc.length?3:2,rule:'Brackets 1–2: none · Bracket 3: up to 3 · Bracket 4: up to 6 · Bracket 5: any number'},
+    {k:'fm',label:'Fast-mana Game Changers',items:fm,lvl:fm.length>3?5:fm.length?4:2,rule:'Brackets 1–3: none · Bracket 4: up to 3 of its 6 · Bracket 5: any. Sol Ring is not a Game Changer and is fine in every deck'},
+    {k:'combo',label:'Two-card combos',items:combos,lvl:combos.length?4:2,rule:'Brackets 1–3: none (the old "not before turn six" allowance is gone) · Brackets 4–5: allowed'},
+    {k:'mld',label:'Mass land denial',items:mld,lvl:mld.length?5:2,rule:'Only in Bracket 5'},
+    {k:'et',label:'Extra-turn cards',items:et,lvl:et.length>=2?4:2,rule:'Brackets 1–3: no intent to take more than one extra turn — rule of thumb, at most one extra-turn card · Brackets 4–5: allowed'}];
   const det=Math.max(...rows.map(r=>r.lvl));const dec=d.bracket;
   const eff=dec==='cEDH'?'cEDH':String(Math.max(+dec,det));
-  return{rows,det:String(det),dec,eff,over:dec!=='cEDH'&&det>+dec,under:dec!=='cEDH'&&det<+dec,pending,combosReady:!!CB.m,early,late,gc,mld,et}}
+  return{rows,det:String(det),dec,eff,over:dec!=='cEDH'&&det>+dec,under:dec!=='cEDH'&&det<+dec,pending,combosReady:!!CB.m,early,late,combos,gc,fm,mld,et}}
 /** the bracket a deck is grouped under: what its list proves, never lower than what you set */
 function effBracket(d){const a=assessBracket(d);return a?a.eff:d.bracket}
 /** what it would take to bring a deck down to bracket b */
-function fixesFor(a,b){const out=[];b=+b;
-  if(b<4){if(b===3&&a.gc.length>3)out.push(`Cut ${a.gc.length-3} of the ${a.gc.length} Game Changers`);if(b<3&&a.gc.length)out.push(`Cut all ${a.gc.length} Game Changers`);
-    if(a.mld.length)out.push('Cut mass land denial: '+a.mld.join(', '));if(a.et.length>=3)out.push(`Cut extra-turn cards down to 2 (now ${a.et.length})`);
-    const brk=b===3?a.early:[...a.early,...a.late];if(brk.length)out.push(`Break ${brk.length===1?'this combo':'these '+brk.length+' combos'} by cutting one piece of each: `+brk.map(r=>r[0]+' + '+r[1]).join('; '))}
+function fixesFor(a,b){const out=[];b=+b;const fast=a.fm||[],cb=a.combos||[...a.early,...a.late];
+  if(b<5&&a.mld.length)out.push('Cut mass land denial: '+a.mld.join(', '));
+  if(b===4){if(a.gc.length>6)out.push(`Cut ${a.gc.length-6} of the ${a.gc.length} Game Changers (Bracket 4 allows 6)`);if(fast.length>3)out.push(`Cut ${fast.length-3} of the ${fast.length} fast-mana Game Changers (Bracket 4 allows 3): ${fast.join(', ')}`)}
+  if(b<=3){if(b===3&&a.gc.length>3)out.push(`Cut ${a.gc.length-3} of the ${a.gc.length} Game Changers`);if(b<3&&a.gc.length)out.push(`Cut all ${a.gc.length} Game Changers`);
+    if(b===3&&fast.length)out.push(`Cut the fast-mana Game Changers (none allowed in Bracket 3): ${fast.join(', ')}`);
+    if(a.et.length>=2)out.push(`Cut extra-turn cards down to 1 (now ${a.et.length}): ${a.et.join(', ')}`);
+    if(cb.length)out.push(`Break ${cb.length===1?'this combo':'these '+cb.length+' combos'} by cutting one piece of each: `+cb.map(r=>r[0]+' + '+r[1]).join('; '))}
   return out}
 const GUILD={W:'Mono-White',U:'Mono-Blue',B:'Mono-Black',R:'Mono-Red',G:'Mono-Green',C:'Colourless',WU:'Azorius',UB:'Dimir',BR:'Rakdos',RG:'Gruul',WG:'Selesnya',WB:'Orzhov',UR:'Izzet',BG:'Golgari',WR:'Boros',UG:'Simic',WUB:'Esper',UBR:'Grixis',BRG:'Jund',WRG:'Naya',WUG:'Bant',WBG:'Abzan',WUR:'Jeskai',UBG:'Sultai',WBR:'Mardu',URG:'Temur',UBRG:'Glint (no W)',WBRG:'Dune (no U)',WURG:'Ink (no B)',WUBG:'Witch (no R)',WUBR:'Yore (no G)',WUBRG:'Five-colour'};
 const WUBRG='WUBRG';
@@ -714,7 +727,7 @@ function summaryHtml(){const act=active();const withList=act.filter(d=>S.decks[d
     <div><h4>Cost by deck</h4><table>${rows.sort((a,b)=>b[1].usd-a[1].usd).map(([d,st])=>`<tr><td>${esc(d.display||d.name)}</td><td class="r">${sgd(st.usd)}</td></tr>`).join('')||'<tr><td class="note">Save a list to see its cost.</td></tr>'}${ret?`<tr><td class="note">Retired decks</td><td class="r note">${sgd(ret)}</td></tr>`:''}</table></div>
     <div><h4>Colours <small class="note">decks playing each${unk?` · ${unk} still loading`:''}</small></h4><table>${['W','U','B','R','G','C'].map(c=>`<tr><td><i class="pip ${c}" style="display:inline-block;vertical-align:-1px"></i> ${({W:'White',U:'Blue',B:'Black',R:'Red',G:'Green',C:'Colourless'})[c]}</td><td class="r">${col[c]}</td></tr>`).join('')}</table>
      <h4 style="margin-top:10px">Combinations</h4><table>${[...combo].sort((a,b)=>b[1]-a[1]||a[0].length-b[0].length).map(([k,n])=>`<tr><td><span class="pips">${k.split('').map(c=>`<i class="pip ${c}"></i>`).join('')}</span> ${esc(GUILD[k]||k)}</td><td class="r">${n}</td></tr>`).join('')}</table></div>
-    <div><h4>Brackets</h4><table>${[['2','Bracket 2'],['3','Bracket 3'],['4','Bracket 4'],['cEDH','cEDH']].map(([b,l])=>`<tr><td>${l}</td><td class="r">${br.get(b)||0}</td></tr>`).join('')}</table>
+    <div><h4>Brackets</h4><table>${[['2','Bracket 2'],['3','Bracket 3'],['4','Bracket 4'],['5','Bracket 5'],['cEDH','cEDH']].map(([b,l])=>`<tr><td>${l}</td><td class="r">${br.get(b)||0}</td></tr>`).join('')}</table>
      ${over.length?`<h4 style="margin-top:10px">Playing above the bracket you set</h4><table>${over.map(([d,s])=>`<tr><td>${esc(d.display||d.name)} <span class="note">set B${esc(s.dec)} → plays B${s.det}</span><div class="note" style="font-size:.76rem">${esc(s.rows.filter(r=>r.lvl>+s.dec).map(r=>r.label+': '+(r.k==='combo'?r.items.map(x=>x[0]+' + '+x[1]).join('; '):r.items.join(', '))).join(' · '))}</div></td></tr>`).join('')}</table><button class="chip sm" id="brapply" style="margin-top:6px">Set all ${over.length} to the bracket they play at</button>`:''}</div>
     <div class="note" style="grid-column:1/-1">Prices: TCGplayer market via Scryfall, regular printing (no showcase/borderless/promo), non-foil, NM, converted at ${fxNote}. Singapore stores often differ — each card links to <a href="https://gishathfetch.com/" target="_blank" rel="noopener">Gishath Fetch</a> in the deck's list tab. Prices refresh weekly (↻ Refresh prices in the toolbar forces it).${P.err?` <span class="err">${esc(P.err)}</span>`:''}</div>
    </div></details>`}
@@ -734,7 +747,7 @@ function renderHome(){
   loadCombos();const act=active();const list=S.index.filter(d=>S.brackets.has(effBracket(d))&&matches(d,S.q));
   const live=list.filter(d=>!d.retired),ret=list.filter(d=>d.retired);
   $('#count').textContent=`${live.length} shown`;$('#cap').textContent=`${act.length} / ${cap()} active`;
-  const groups=[['2','Bracket 2 · Core'],['3','Bracket 3 · Upgraded'],['4','Bracket 4 · Optimized'],['cEDH','cEDH']];
+  const groups=[['2','Bracket 2 · Battlecruiser'],['3','Bracket 3 · Clash'],['4','Bracket 4 · High-Power'],['5','Bracket 5 · Unlimited'],['cEDH','cEDH (Bracket 5)']];
   const noList=act.filter(d=>!(S.decks[d.slug]?.list?.length));
   const miss=noList.length?`<div class="missing"><b>${noList.length} active deck${noList.length>1?'s have':' has'} no decklist:</b>${noList.map(d=>`<button class="chip sm" data-open="${esc(d.slug)}">${esc(d.display||d.name)}</button>`).join('')}<span class="note">Tap to open it and paste the list in Your list.</span></div>`:'';
   let h=summaryHtml()+miss+groups.map(([b,label])=>{const ds=sortDecks(live.filter(d=>effBracket(d)===b));if(!ds.length)return'';
@@ -903,18 +916,19 @@ function renderBracketBox(d){const el=$('#brbox');if(!el)return;const dk=S.decks
   const status=dk.list&&dk.list.length?`<span class="lst ok">✓ List saved ${dk.listAt?ago(dk.listAt)+' ('+esc(new Date(dk.listAt).toLocaleDateString('en-CA'))+(dk.listAtApprox?', approx.':'')+')':''}</span> <span class="note">${dk.list.length} cards</span>`:'<span class="lst no">✗ No list yet</span> <span class="note">Paste it below and save; the bracket check runs on the saved list.</span>';
   if(!a){el.innerHTML=`<div class="brbox">${status}</div>`;return}
   const bl=b=>b==='cEDH'?'cEDH':'Bracket '+b+' ('+BR_NAME[b]+')';
-  const head=a.dec==='cEDH'?`<h4>cEDH — set by you</h4><div class="note">The counted criteria below can't tell Bracket 4 from cEDH; cEDH is about intent and the competitive meta.</div>`
+  const head=a.dec==='cEDH'?`<h4>cEDH — set by you</h4><div class="note">cEDH is now part of Bracket 5 (Unlimited). The counted criteria below can't tell the two apart; cEDH is about intent and the competitive meta.</div>`
     :a.over?`<h4 class="brover">Plays as ${bl(a.det)} — you set ${bl(a.dec)}</h4>`
     :a.under?`<h4>${bl(a.dec)} — set by you</h4><div class="note">Nothing counted here forces it above ${bl(a.det)}. You rated it higher, which is right if it wins fast or plays tight; the brackets judge intent and speed too.</div>`
     :`<h4>${bl(a.dec)} — fits</h4>`;
+  const moved=a.dec==='4'?'<div class="note"><b>Bracket 4 changed on 14 Dec 2026.</b> It is now High-Power: up to 6 Game Changers (3 of them fast mana), combos and extra turns allowed, no mass land denial. What used to be Bracket 4 (no limits) is now Bracket 5 — move this deck there if that is what you meant.</div>':'';
   const item=(r)=>r.k==='combo'?`<ul>${r.items.map(x=>`<li>${esc(x[0])} + ${esc(x[1])} → ${esc(x[3])} <span class="note">${x[2]!=null?'· needs '+x[2]+' mana'+(x[2]<=4?' (early)':''):''} · <a href="https://commanderspellbook.com/combo/${encodeURIComponent(x[4])}/" target="_blank" rel="noopener">Spellbook</a></span></li>`).join('')}</ul>`:`<div>${r.items.map(esc).join(', ')}</div>`;
   const rows=a.rows.map(r=>`<tr><td class="lv ${r.lvl>2&&r.lvl>(+a.dec||5)?'hi':r.items.length?'':'okc'}">${r.items.length?(r.lvl>2?'→ B'+r.lvl:'ok'):'✓ none'}</td><td><b>${r.label}${r.items.length?' ('+r.items.length+')':''}</b>${r.items.length?item(r):''}<div class="note">${esc(r.rule)}</div></td></tr>`).join('');
   const fixes=a.over?fixesFor(a,a.dec):[];
   const caveats=[a.pending?`Still checking ${a.pending} card${a.pending>1?'s':''} for Game Changer status…`:'',!a.combosReady?(CB.err?'Combo list unavailable ('+esc(CB.err)+'), so two-card combos are not counted.':'Loading the combo list…'):''].filter(Boolean);
   el.innerHTML=`<div class="brbox">${status}${head}<table>${rows}</table>
    ${fixes.length?`<div class="fix"><b>To fit ${bl(a.dec)}:</b><ul>${fixes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="row"><button class="chip" id="brmove">Move it to ${bl(a.det)}</button></div>`:''}
-   ${caveats.length?`<div class="note">${caveats.join(' ')}</div>`:''}
-   <div class="note">Counted from the official Commander Brackets criteria (Oct 2025 update, which dropped the tutor rule). Two-card combos come from Commander Spellbook${CB.n?' ('+CB.n.toLocaleString()+' combos)':''}. The brackets also weigh intent and how fast games end, so treat this as the minimum.</div></div>`;
+   ${caveats.length?`<div class="note">${caveats.join(' ')}</div>`:''}${moved}
+   <div class="note">Counted from the official Commander Brackets criteria (beta update of 14 Dec 2026). Two-card combos come from Commander Spellbook${CB.n?' ('+CB.n.toLocaleString()+' combos)':''}. The brackets also weigh intent and how fast games end, so treat this as the minimum.</div></div>`;
   $('#brmove')?.addEventListener('click',async()=>{await saveDeck(d.slug,{bracket:a.det});buildIndex();S.cur=S.index.find(x=>x.slug===d.slug)||d;const sel=$('#brsel');if(sel)sel.value=a.det;brHint(S.cur);renderBracketBox(S.cur)})}
 /** change the commander (new card, flavour/alt-art name, or just a different printing) without losing the list, shortlist or history */
 function openCmdEdit(d){const box=$('#cmdedit');if(!box.hidden){box.hidden=true;return}box.hidden=false;const dk=S.decks[d.slug]||{};const pr=dk.cmdrPrint||'';
@@ -949,7 +963,7 @@ async function openDeck(slug){
   const d=S.index.find(x=>x.slug===slug);if(!d)return;S.cur=d;S.tab='new';
   $('#home').hidden=true;$('#detail').hidden=false;
   $('#detail').innerHTML=`<button class="back" id="back">← All decks</button>
-   <div class="hero">${d.img?`<img src="${esc(d.img)}" alt="">`:'<div class="ph"></div>'}<div><h2>${esc(d.display||d.name)}</h2><div class="meta"><span class="pips">${(d.ci||['C']).map(c=>`<i class="pip ${c}"></i>`).join('')}</span><select id="brsel" aria-label="Bracket">${['2','3','4','cEDH'].map(b=>`<option value="${b}" ${d.bracket===b?'selected':''}>${b==='cEDH'?'cEDH':'Bracket '+b}</option>`).join('')}</select><span id="brhint"></span>${d.realName?`<span class="tag" title="Printed as a flavor name; rules name shown">= ${esc(d.realName)}</span>`:''}${d.retired?'<span class="tag">retired</span>':''}${d.decks?`<span class="num">${fmt(d.decks)} EDHREC decks${d.rank?' · rank #'+fmt(d.rank):''}</span>`:''}${(d.tags||[]).slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${d.was?`<span class="tag" title="Commander changed">was ${esc(d.was)}</span>`:''}<button class="retire" id="editcmd">Edit commander</button><button class="retire" id="retirebtn" style="margin-left:0">${d.retired?'Rebuild':'Dismantle'}</button></div></div></div>
+   <div class="hero">${d.img?`<img src="${esc(d.img)}" alt="">`:'<div class="ph"></div>'}<div><h2>${esc(d.display||d.name)}</h2><div class="meta"><span class="pips">${(d.ci||['C']).map(c=>`<i class="pip ${c}"></i>`).join('')}</span><select id="brsel" aria-label="Bracket">${['2','3','4','5','cEDH'].map(b=>`<option value="${b}" ${d.bracket===b?'selected':''}>${b==='cEDH'?'cEDH':'Bracket '+b+' · '+BR_NAME[b]}</option>`).join('')}</select><span id="brhint"></span>${d.realName?`<span class="tag" title="Printed as a flavor name; rules name shown">= ${esc(d.realName)}</span>`:''}${d.retired?'<span class="tag">retired</span>':''}${d.decks?`<span class="num">${fmt(d.decks)} EDHREC decks${d.rank?' · rank #'+fmt(d.rank):''}</span>`:''}${(d.tags||[]).slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${d.was?`<span class="tag" title="Commander changed">was ${esc(d.was)}</span>`:''}<button class="retire" id="editcmd">Edit commander</button><button class="retire" id="retirebtn" style="margin-left:0">${d.retired?'Rebuild':'Dismantle'}</button></div></div></div>
    <div id="cmdedit" hidden></div>
    <div id="confirm" hidden></div>
    <div class="tabs" role="tablist"><button role="tab" data-t="new">New cards</button><button role="tab" data-t="edh">EDHREC picks</button><button role="tab" data-t="list">Your list${(S.decks[d.slug]?.list?.length)?'':'<span class="dot" title="No list saved"></span>'}</button><button role="tab" data-t="kept">Shortlist</button></div>
@@ -1087,7 +1101,7 @@ async function openPlaytest(){
   if(ds.length<2){el.innerHTML=`<h2 style="font-size:1.4rem">Playtest</h2><div class="empty">Playtest needs at least 2 decks with a saved list of 60+ cards (you have ${ds.length}). Open a deck in <b>Decks</b> → "Your list" → paste your Archidekt or Moxfield export → Save, then come back.</div>`;return}
   let ptSort='bracket';try{ptSort=localStorage.getItem('ptSort')||'bracket'}catch(e){}
   const nm=d=>d.display||d.name,cmpName=(a,b)=>nm(a).localeCompare(nm(b));
-  const BR=['2','3','4','cEDH'],brOf=d=>effBracket(d)||d.bracket||'3';
+  const BR=['2','3','4','5','cEDH'],brOf=d=>effBracket(d)||d.bracket||'3';
   const optHtml=()=>{if(ptSort==='alpha')return [...ds].sort(cmpName).map(d=>`<option value="${esc(d.slug)}">${esc(nm(d))} · ${brOf(d)==='cEDH'?'cEDH':'B'+esc(brOf(d))}</option>`).join('');
     const order=[...BR,...[...new Set(ds.map(brOf))].filter(b=>!BR.includes(b))];
     return order.map(b=>{const g=ds.filter(d=>brOf(d)===b).sort(cmpName);return g.length?`<optgroup label="${b==='cEDH'?'cEDH':'Bracket '+esc(b)}">${g.map(d=>`<option value="${esc(d.slug)}">${esc(nm(d))}</option>`).join('')}</optgroup>`:''}).join('')};
@@ -1208,14 +1222,14 @@ function wire(){
   S.since=saved||dflt;$('#since').value=S.since;
   $('#since').onchange=()=>{S.since=$('#since').value||dflt;try{localStorage.setItem('since',S.since)}catch(e){}if(S.cur)renderTab()};
   let fsaved=null;try{fsaved=JSON.parse(localStorage.getItem('filters')||'null')}catch(e){}
-  if(fsaved){S.brackets=new Set(fsaved.b||['2','3','4','cEDH']);S.colors=new Set(fsaved.c||[]);S.cmode=fsaved.m||'any'}
+  if(fsaved){S.brackets=new Set(fsaved.b||['2','3','4','5','cEDH']);if(!lsGet('br-2026-12')){S.brackets.add('5');lsSet('br-2026-12','1')} /* b55: a filter saved before Bracket 5 existed must not hide Bracket 5 decks */ S.colors=new Set(fsaved.c||[]);S.cmode=fsaved.m||'any'}
   const syncF=()=>{document.querySelectorAll('.chip[data-b]').forEach(b=>b.setAttribute('aria-pressed',S.brackets.has(b.dataset.b)));document.querySelectorAll('.chip[data-c]').forEach(b=>b.setAttribute('aria-pressed',S.colors.has(b.dataset.c)));$('#cmode').value=S.cmode;
-    $('#fclear').hidden=!S.colors.size&&S.brackets.size===4;lsSet('filters',JSON.stringify({b:[...S.brackets],c:[...S.colors],m:S.cmode}))};
+    $('#fclear').hidden=!S.colors.size&&S.brackets.size===5;lsSet('filters',JSON.stringify({b:[...S.brackets],c:[...S.colors],m:S.cmode}))};
   const toHome=()=>{if(S.cur){showView('home')}renderHome()};
-  document.querySelectorAll('.chip[data-b]').forEach(b=>b.onclick=e=>{const k=b.dataset.b;if(e.shiftKey||e.altKey){S.brackets=new Set([k])}else if(S.brackets.has(k))S.brackets.delete(k);else S.brackets.add(k);if(!S.brackets.size)S.brackets=new Set(['2','3','4','cEDH']);syncF();toHome()});
+  document.querySelectorAll('.chip[data-b]').forEach(b=>b.onclick=e=>{const k=b.dataset.b;if(e.shiftKey||e.altKey){S.brackets=new Set([k])}else if(S.brackets.has(k))S.brackets.delete(k);else S.brackets.add(k);if(!S.brackets.size)S.brackets=new Set(['2','3','4','5','cEDH']);syncF();toHome()});
   document.querySelectorAll('.chip[data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(S.colors.has(c))S.colors.delete(c);else S.colors.add(c);syncF();toHome()});
   $('#cmode').onchange=()=>{S.cmode=$('#cmode').value;syncF();toHome()};
-  $('#fclear').onclick=()=>{S.colors.clear();S.brackets=new Set(['2','3','4','cEDH']);syncF();toHome()};syncF();
+  $('#fclear').onclick=()=>{S.colors.clear();S.brackets=new Set(['2','3','4','5','cEDH']);syncF();toHome()};syncF();
   $('#q').oninput=()=>{S.q=$('#q').value.trim().toLowerCase();if((S.cur||!$('#play').hidden)&&S.q){showView('home')}renderHome()};
   $('#offbtn').onclick=()=>toggleOff($('#offpanel').hidden);$('#addbtn').onclick=()=>toggleAdd($('#addpanel').hidden);$('#nav-play').onclick=openPlaytest;$('#nav-rep').onclick=()=>openReplays();$('#nav-decks').onclick=()=>{if(PT.table){PT.table.aborted=true;PT.table=null}showView('home');renderHome()};$('#expbtn').onclick=exportData;$('#exptxt').onclick=exportCardText;$('#syncbtn').onclick=()=>toggleSync($('#syncpanel').hidden);$('#setsbtn').onclick=()=>toggleSets($('#setspanel').hidden);$('#checkbtn').onclick=()=>toggleCheck($('#checkpanel').hidden);$('#bulkbtn').onclick=()=>toggleBulk($('#bulkpanel').hidden);$('#impfile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};
   let sortSaved=null,themeSaved=null;try{sortSaved=localStorage.getItem('sort');themeSaved=localStorage.getItem('theme')}catch(e){}

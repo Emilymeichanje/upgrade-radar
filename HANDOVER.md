@@ -26,6 +26,7 @@ Advisor, not assistant. First sentence must challenge an assumption or expose a 
 Last deploys (full notes: `grep -n "v158" docs/HISTORY.md`):
 | Version | What changed |
 |---|---|
+| 2026‑12‑15 (dashboard) | Bracket check rewritten for the Commander Brackets update of 14 Dec 2026: five brackets (4 = High-Power, 5 = Unlimited), fast-mana Game Changers, any two-card combo → 4, mass land denial → 5, 2+ extra-turn cards → 4; ten cards added to and four removed from the Game Changers list (`GC_ADD` / `GC_DEL` in `index.html` — edit them at the next update). `tests/ui/brackets.js`. |
 | 2026‑12‑14 (dashboard) | **New sets** panel with one Update button: upcoming / recent sets, new cards per deck, mechanics, engine check of every new card, report to hand to Claude. `tests/ui/sets.js`. Not yet run against the real Scryfall by the owner. |
 | v158 | "As this enters, choose a color" now asks the player. Browser test for the new prompts (`tests/ui/b50.js`). All 135 audit-flagged lines played and confirmed working. |
 | v157 | Auto-pay gives a multi-colour tap exactly its colours (Utopia Sprawl's Forest = {G}+{U}; Bloom Tender one of each). |
@@ -45,6 +46,8 @@ See `docs/ENGINE.md`.
 ## 6. Open items
 
 **Waiting for the owner**
+- Decks they had set to the old Bracket 4 (no limits) are still stored as 4, which now means High-Power; only a list that breaks Bracket 4's limits is moved to 5 automatically. They may want to move some to 5 by hand.
+- Next bracket check-in is announced for 2027‑03‑08: update `GC_ADD` / `GC_DEL` / `GC_FAST` and the rules in `assessBracket` then.
 - First real run of Menu → New sets → Update now (it was built against stubbed Scryfall answers). When they paste a `new-sets-report.json`, that is the work list: build the mechanics marked `inEngine:false`, then the cards with `MISSING` lines.
 - Playtest reports for the v155–v157 changes. Most valuable: decks with Cavern of Souls / Unclaimed Territory / Plaza of Heroes (restricted mana), Morophon, the Elf / mana-creature deck, Nethroi (mutate), Kaito, Parapet Thrasher / Tectonic Giant.
 - A fresh "Export card text" (cards bought since 2026‑11‑08 are untested) and, when at a computer, permission to re-read the saved deck lists.

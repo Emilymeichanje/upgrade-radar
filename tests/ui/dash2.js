@@ -24,21 +24,21 @@ const card=(name,extra={})=>({object:'card',name,mana_cost:'{1}',type_line:/Fore
  const ok=(n,c,x='')=>console.log((c?'PASS ':'FAIL ')+n+(x?' — '+x:''));
  const groupOf=async slug=>pg.evaluate(s=>{const el=document.querySelector(`.deck[data-slug="${s}"]`);if(!el)return null;let g=el.closest('.grid').previousElementSibling;return g&&g.textContent},slug);
  const gR=await groupOf('radagast-the-brown');ok('Radagast grouped under Bracket 4',/^Bracket 4/.test(gR||''),gR);
- const gI=await groupOf('isshin-two-heavens-as-one');ok('Isshin stays Bracket 3 (late combo + 1 GC)',/^Bracket 3/.test(gI||''),gI);
+ const gI=await groupOf('isshin-two-heavens-as-one');ok('Isshin plays Bracket 4: any two-card combo is out of Bracket 3 since Dec 2026',/^Bracket 4/.test(gI||''),gI);
  const badge=await pg.textContent('.deck[data-slug="radagast-the-brown"]');ok('badge set B2 · plays B4',/set B2 · plays B4/.test(badge),badge.slice(0,200));
  ok('list indicator ✓',/✓ list/.test(badge));
  const miss=await pg.$eval('.missing',e=>e.textContent).catch(()=>'');ok('missing-list banner',/no decklist/.test(miss),miss.slice(0,120));
  const noListCard=await pg.evaluate(()=>{const b=[...document.querySelectorAll('.deck')].find(x=>/no list/.test(x.textContent));return b&&b.dataset.slug});ok('a deck card shows ✗ no list',!!noListCard);
- const sumTxt=await pg.textContent('#sumbox');ok('summary lists over-bracket',/plays B4/.test(sumTxt)&&/Set all 1/.test(sumTxt));
+ const sumTxt=await pg.textContent('#sumbox');ok('summary lists over-bracket',/plays B4/.test(sumTxt)&&/Set all 2/.test(sumTxt));
  // open Radagast → Your list
  await pg.click('.deck[data-slug="radagast-the-brown"]');await pg.waitForSelector('#brhint');await pg.waitForTimeout(800);
  const hint=await pg.textContent('#brhint');ok('header hint',/plays as Bracket 4/.test(hint),hint);
  await pg.click('#brwhy');await pg.waitForSelector('.brbox h4');await pg.waitForTimeout(500);
  const box=await pg.textContent('.brbox');
- ok('box heading',/Plays as Bracket 4 \(Optimized\) — you set Bracket 2/.test(box),box.slice(0,160));
- ok('lists 4 Game Changers',/Game Changers \(4\)/.test(box)&&/Smothering Tithe/.test(box));
+ ok('box heading',/Plays as Bracket 4 \(High-Power\) — you set Bracket 2 \(Battlecruiser\)/.test(box),box.slice(0,160));
+ ok('lists 5 Game Changers (Demonic Consultation joined the list in Dec 2026)',/Game Changers \(5\)/.test(box)&&/Smothering Tithe/.test(box)&&/Demonic Consultation/.test(box));
  ok('lists early combo',/Demonic Consultation \+ Thassa's Oracle → Win the game/.test(box)&&/early/.test(box));
- ok('fix advice',/To fit Bracket 2/.test(box)&&/Cut all 4 Game Changers/.test(box)&&/Break this combo/.test(box),box.slice(box.indexOf('To fit'),box.indexOf('To fit')+200));
+ ok('fix advice',/To fit Bracket 2/.test(box)&&/Cut all 5 Game Changers/.test(box)&&/Break this combo/.test(box),box.slice(box.indexOf('To fit'),box.indexOf('To fit')+200));
  ok('list saved status',/List saved/.test(box));
  await pg.click('#brmove');await pg.waitForTimeout(400);
  const br=await pg.evaluate(()=>JSON.parse(localStorage.getItem('decks'))['radagast-the-brown'].bracket);ok('Move saved bracket 4',br==='4',br);

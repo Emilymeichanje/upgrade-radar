@@ -692,7 +692,7 @@ function assessBracket(d){const dk=S.decks[d.slug]||{};if(!dk.list||!dk.list.len
   const rows=[
     {k:'gc',label:'Game Changers',items:gc,lvl:gc.length>6?5:gc.length>3?4:gc.length?3:2,rule:'Brackets 1–2: none · Bracket 3: up to 3 · Bracket 4: up to 6 · Bracket 5: any number'},
     {k:'fm',label:'Fast-mana Game Changers',items:fm,lvl:fm.length>3?5:fm.length?4:2,rule:'Brackets 1–3: none · Bracket 4: up to 3 of its 6 · Bracket 5: any. Sol Ring is not a Game Changer and is fine in every deck'},
-    {k:'combo',label:'Two-card combos',items:combos,lvl:combos.length?4:2,rule:'Brackets 1–3: none (the old "not before turn six" allowance is gone) · Brackets 4–5: allowed'},
+    {k:'combo',label:'Two-card combos that create a loop, lock, or win',items:combos,lvl:combos.length?4:2,rule:'Brackets 1–3: none (the old "not before turn six" allowance is gone) · Brackets 4–5: allowed'},
     {k:'mld',label:'Mass land denial',items:mld,lvl:mld.length?5:2,rule:'Only in Bracket 5'},
     {k:'et',label:'Extra-turn cards',items:et,lvl:et.length>=2?4:2,rule:'Brackets 1–3: no intent to take more than one extra turn — rule of thumb, at most one extra-turn card · Brackets 4–5: allowed'}];
   const det=Math.max(...rows.map(r=>r.lvl));const dec=d.bracket;

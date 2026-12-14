@@ -11,11 +11,12 @@ Top navigation: **Decks** · **Playtest** · **Replays** (`#nav-decks`, `#nav-pl
 - **Playtest** (`openPlaytest` → `startGame` → `startGame0`): pick a deck and three opponents; builds four 100-card decks
   (`padBasics` fills old lists that lost land counts), loads `playtest.js` + `playtest-ui.js` by version pin, hands over to `GoldfishUI`.
 - **Replays** (`openReplays`): recorded games (IndexedDB), playable step by step.
-- Status bar: Refresh data, Refresh prices, Export / Import, **Export card text**, **Sync**, **Offline**.
+- Menu: **New sets** (`toggleSets` / `setsFetch` / `setsRender`: Scryfall set list → new cards per deck, mechanics, `Goldfish.auditCard` on every new card, report for Claude; remembers counts in `localStorage['sets-seen']`), **Rules check** (`toggleCheck`: the same engine check over the owner's saved lists), Sync, Offline, Bulk lists, Export / Import, **Export card text**.
+- Status bar: Refresh data, Refresh prices.
 
 ## 2. State and storage (all in the owner's browser — nothing private is in this repo)
 - In memory: `S` (`S.decks[slug] = {list, …}`, `S.cmdr`, `S.snap`, filters), `PT` (`PT.cfg`, `PT.table`), `CDB` (card cache).
-- `localStorage`: `decks`, `cmdrs`, `prices`, `filters`, `sort`, `since`, `theme`, `cfg`, `mtgAlias`, `sync-token`, `sync-gist`, `offline`; playtest: `pt-settings`, `pt-save` (game in progress), `pt-tokart`, `ptSort`, `fx`.
+- `localStorage`: `decks`, `cmdrs`, `prices`, `filters`, `sort`, `since`, `theme`, `cfg`, `mtgAlias`, `sync-token`, `sync-gist`, `offline`, `sets-seen`; playtest: `pt-settings`, `pt-save` (game in progress), `pt-tokart`, `ptSort`, `fx`.
 - IndexedDB: `mtg-offline` (card data), `pt-replays` (recordings, max 200).
 - Writing `localStorage.decks` from outside does not stick while the owner's tab is open (the page writes its copy back). Change decks through the page's own controls.
 

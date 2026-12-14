@@ -26,6 +26,7 @@ Advisor, not assistant. First sentence must challenge an assumption or expose a 
 Last deploys (full notes: `grep -n "v158" docs/HISTORY.md`):
 | Version | What changed |
 |---|---|
+| 2026‑12‑14 (dashboard) | **New sets** panel with one Update button: upcoming / recent sets, new cards per deck, mechanics, engine check of every new card, report to hand to Claude. `tests/ui/sets.js`. Not yet run against the real Scryfall by the owner. |
 | v158 | "As this enters, choose a color" now asks the player. Browser test for the new prompts (`tests/ui/b50.js`). All 135 audit-flagged lines played and confirmed working. |
 | v157 | Auto-pay gives a multi-colour tap exactly its colours (Utopia Sprawl's Forest = {G}+{U}; Bloom Tender one of each). |
 | v156 | Dead-line audit (`scripts/audit-dead-lines.js`). Restricted mana (Cavern of Souls, Unclaimed Territory, Plaza of Heroes…) is now really restricted; counted mana (Axebane Guardian, Circle of Dreams Druid…); Tainted and Urza lands; Utopia Sprawl / Wild Growth; Morophon; Commandeer / Misdirection pitch; both Kaitos; Parapet Thrasher; Tectonic Giant; Birgi; Joraga Warcaller. |
@@ -44,6 +45,7 @@ See `docs/ENGINE.md`.
 ## 6. Open items
 
 **Waiting for the owner**
+- First real run of Menu → New sets → Update now (it was built against stubbed Scryfall answers). When they paste a `new-sets-report.json`, that is the work list: build the mechanics marked `inEngine:false`, then the cards with `MISSING` lines.
 - Playtest reports for the v155–v157 changes. Most valuable: decks with Cavern of Souls / Unclaimed Territory / Plaza of Heroes (restricted mana), Morophon, the Elf / mana-creature deck, Nethroi (mutate), Kaito, Parapet Thrasher / Tectonic Giant.
 - A fresh "Export card text" (cards bought since 2026‑11‑08 are untested) and, when at a computer, permission to re-read the saved deck lists.
 - Decisions not yet made: which mechanics outside their collection to build (80 keywords in the card pool are not implemented — `tests/fixtures/keyword_coverage.json`); an AI that adapts to the opponent's deck; whether deck lists may be committed as a test fixture; a "repeat until I stop" button for loop abilities.

@@ -114,10 +114,12 @@ textarea{width:100%;min-height:220px;background:var(--panel);border:1px solid va
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-left:4px;vertical-align:1px}
 .panel{flex-basis:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px}
 .panel h3{font-size:1rem}
+.setrow{border-top:1px solid var(--line);padding:8px 0}.setrow>summary{cursor:pointer;line-height:1.45}.setrow h4{font-size:.9rem;margin:10px 0 4px}
 .panel .f{display:grid;gap:4px}
 .panel input,.panel select{width:100%;padding:7px 9px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
 .panel .warn{color:var(--warn);font-size:.86rem}
 .panel .err{color:var(--bad);font-size:.86rem}
+.panel .ok{color:var(--good)}
 .sugg{display:flex;flex-wrap:wrap;gap:6px}
 .sugg button{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.84rem;cursor:pointer}
 .deck.retired{opacity:.6}
@@ -242,6 +244,7 @@ details.sum>summary b{font-family:var(--mono);font-size:1.05rem}
     <button class="chip" id="addbtn">+ Add deck</button>
     <button class="chip" id="syncbtn" title="Keep your decks in step across devices with a private GitHub Gist">Sync: off</button>
     <button class="chip" id="offbtn" title="Install this app and download every card so it works with no connection">Offline: off</button>
+    <button class="chip" id="setsbtn" title="Upcoming and recent sets: new cards for your decks, new mechanics, and what the Playtest engine cannot play yet">New sets</button>
     <button class="chip" id="checkbtn" title="Check every card in your saved lists against the game engine">Rules check</button>
     <button class="chip" id="bulkbtn" title="Paste several deck exports at once">Bulk lists</button>
     <button class="chip" id="expbtn" title="Download your lists, shortlists and retirements">Export</button><button class="chip" id="exptxt" title="Download the Oracle text of every card in all your decks (for the engine audit)">Export card text</button>
@@ -255,6 +258,7 @@ details.sum>summary b{font-family:var(--mono);font-size:1.05rem}
   <div id="bulkpanel" class="panel" hidden></div>
   <div id="syncpanel" class="panel" hidden></div>
   <div id="offpanel" class="panel" hidden></div>
+  <div id="setspanel" class="panel" hidden></div>
   <div id="checkpanel" class="panel" hidden></div>
 </div></header>
 
@@ -807,6 +811,57 @@ function toggleBulk(open){const p=$('#bulkpanel');p.hidden=!open;if(!open)return
     buildIndex();renderHome();refreshPrices();$('#bulkmsg').textContent=`Saved ${saved} list${saved===1?'':'s'}.`+(errs.length?' Skipped: '+errs.join('; '):'')};
 }
 // ---------- rules check: every card in your saved lists, line by line, against the playtest engine ----------
+// ---------- b54: New sets — one Update button: sets from Scryfall, their new cards per deck, mechanics, and what the engine cannot play yet
+const SETS_KEEP=new Set(['expansion','core','commander','masters','draft_innovation','eternal']);
+function setsSeen(){try{return JSON.parse(localStorage.getItem('sets-seen')||'{}')||{}}catch(e){return{}}}
+async function setsFetch(msg){
+  const today=todayStr(),from=new Date(Date.now()-120*864e5).toISOString().slice(0,10);
+  msg('Asking Scryfall for the set list…');const r=await fetch('https://api.scryfall.com/sets');if(!r.ok)throw new Error('Scryfall '+r.status);
+  const all=((await r.json()).data||[]).filter(x=>!x.digital&&SETS_KEEP.has(x.set_type)&&x.released_at&&x.released_at>=from);
+  const sets=[...all.filter(x=>x.released_at>today).sort((a,b)=>a.released_at<b.released_at?-1:1),...all.filter(x=>x.released_at<=today).sort((a,b)=>a.released_at<b.released_at?1:-1)].slice(0,16);
+  msg('Loading the engine…');await loadPlaytest();let src='';try{src=(await (await fetch('playtest.js?v=158')).text()).toLowerCase()}catch(e){}
+  const ds=S.index.filter(d=>!d.retired),have=new Map(ds.map(d=>[d.slug,new Set((S.decks[d.slug]?.list||[]).map(norm))]));
+  const out=[];let i=0;
+  for(const st of sets){i++;msg(`Set ${i} of ${sets.length}: ${st.name}…`);let raw=[];
+    try{raw=await scryPages(`e:${st.code} -is:reprint -t:basic game:paper`,5)}catch(e){out.push({code:st.code,name:st.name,date:st.released_at,type:st.set_type,size:st.card_count,err:e.message,cards:[],mech:[],fit:[]});continue}
+    const rows=[],kw=new Map();let k=0;
+    for(const rc of raw){const c=slim(rc);if(/^(Basic )?Land — (Plains|Island|Swamp|Mountain|Forest)$|^Basic Land/.test(c.type))continue;let a;
+      try{a=Goldfish.auditCard(c)}catch(e){a={lines:[{line:'(engine error: '+e.message+')',status:'missing'}],missing:1,generic:0}}
+      const bad=a.lines.filter(x=>x.status==='missing'||x.status==='generic');rows.push({c,a,bad});
+      for(const w of rc.keywords||[]){const e=kw.get(w)||{k:w,n:0,bad:0,inEngine:!src||src.includes(w.toLowerCase())};e.n++;if(bad.some(x=>x.line.toLowerCase().includes(w.toLowerCase())))e.bad++;kw.set(w,e)}
+      if(++k%40===0)await sleep(0)}
+    const fit=ds.map(d=>{const ci=d.ci||[],h=have.get(d.slug);return{slug:d.slug,name:d.display||d.name,n:rows.filter(r=>(r.c.ci||[]).every(x=>ci.includes(x))&&!h.has(norm(r.c.name))).length}}).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+    out.push({code:st.code,name:st.name,date:st.released_at,type:st.set_type,size:st.card_count,cards:rows,mech:[...kw.values()].sort((a,b)=>(a.inEngine-b.inEngine)||(b.bad-a.bad)||(b.n-a.n)),fit});await sleep(300)}
+  return out}
+function setsRender(res){const today=todayStr(),seen=setsSeen(),now={};
+  const days=d=>Math.round((new Date(d)-new Date(today))/864e5);
+  const li=r=>`<li><b>${esc(r.c.name)}</b><ul style="margin:2px 0 6px;padding-left:16px">${r.bad.map(x=>`<li class="note">${x.status==='missing'?'✗':'?'} ${esc(x.line)}</li>`).join('')}</ul></li>`;
+  const html=res.map(st=>{const miss=st.cards.filter(r=>r.a.missing),cond=st.cards.filter(r=>!r.a.missing&&r.a.generic),fine=st.cards.length-miss.length-cond.length;now[st.code]=st.cards.length;
+    const prev=seen[st.code],delta=prev==null?'':st.cards.length>prev.n?` <b class="ok">+${st.cards.length-prev.n} since ${esc(prev.at)}</b>`:'';
+    const d=days(st.date),when=d>0?`out <b>${esc(st.date)}</b> (in ${d} day${d===1?'':'s'})`:`released ${esc(st.date)}`;
+    const newMech=st.mech.filter(m=>!m.inEngine),weak=st.mech.filter(m=>m.inEngine&&m.bad);
+    return `<details class="setrow" data-set="${esc(st.code)}"><summary><b>${esc(st.name)}</b> <span class="note">${esc(st.code.toUpperCase())} · ${when}</span><br><span class="note">${st.err?`<span class="err">could not load: ${esc(st.err)}</span>`:st.cards.length?`${st.cards.length} new card${st.cards.length===1?'':'s'}${d>0?' revealed so far':''}${delta} · Playtest: ${fine} ready, ${cond.length} unverified, <b${miss.length?' class="err"':''}>${miss.length} not playable as written</b>${newMech.length?` · <b class="err">new mechanic${newMech.length===1?'':'s'}: ${esc(newMech.map(m=>m.k).join(', '))}</b>`:''}`:'no cards revealed yet'}</span></summary>
+      ${st.fit.length?`<p class="note" style="margin:6px 0 2px">New cards that fit your decks (colour identity, not already in the list). Tap a deck to see them ranked:</p><div class="row" style="flex-wrap:wrap">${st.fit.map(f=>`<button class="chip sm setfit" data-slug="${esc(f.slug)}" data-date="${esc(st.date)}">${esc(f.name)} <b>${f.n}</b></button>`).join('')}</div>`:''}
+      ${st.mech.length?`<p class="note" style="margin:8px 0 2px">Mechanics in this set:</p><p style="margin:0">${st.mech.map(m=>`<span class="${!m.inEngine?'err':m.bad?'warn':'note'}" style="white-space:nowrap">${esc(m.k)} ×${m.n}${!m.inEngine?' — not in the engine':m.bad?` — ${m.bad} card${m.bad===1?'':'s'} not read`:''}</span>`).join(' · ')}</p>`:''}
+      ${miss.length?`<h4>Not playable as written (${miss.length})</h4><ul style="padding-left:18px">${miss.map(li).join('')}</ul>`:''}
+      ${cond.length?`<details><summary class="note">Condition unverified (${cond.length})</summary><ul style="padding-left:18px">${cond.map(li).join('')}</ul></details>`:''}</details>`}).join('');
+  const flagged=res.flatMap(st=>st.cards.filter(r=>r.bad.length).map(r=>[st.code,r.c.name,r.c.mana,r.c.type,r.c.oracle,r.c.cmc,r.c.power??null,r.c.toughness??null,r.c.loyalty??null,r.bad.map(x=>(x.status==='missing'?'MISSING ':'COND ')+x.line)]));
+  S.setsReport=JSON.stringify({generated:new Date().toISOString(),engine:'v158',what:'New-set check from the dashboard. For each set: mechanics (inEngine=false means the keyword does not occur in playtest.js) and every card with rules lines the engine does not read. Card rows: [set, name, mana, type, oracle, cmc, power, toughness, loyalty, flagged lines].',sets:res.map(st=>({code:st.code,name:st.name,date:st.date,cards:st.cards.length,notModelled:st.cards.filter(r=>r.a.missing).length,unverified:st.cards.filter(r=>!r.a.missing&&r.a.generic).length,mechanics:st.mech})),cards:flagged});
+  const tot=res.reduce((n,st)=>n+st.cards.length,0),bad=res.reduce((n,st)=>n+st.cards.filter(r=>r.a.missing).length,0);
+  $('#setsres').innerHTML=`<p><b>${res.length}</b> sets (upcoming first), <b>${tot}</b> new cards, <b>${bad}</b> the Playtest engine cannot play as written yet.</p>
+    ${flagged.length?`<div class="row"><button class="chip pri" id="setscopy">Copy report for Claude</button><button class="chip" id="setsdl">Download report</button><span class="note" id="setscopied"></span></div><p class="note">The engine learns a new mechanic only when its code is written. Send this report in a chat and ask for the listed cards and mechanics to be added.</p>`:''}${html}`;
+  if(flagged.length){$('#setscopy').onclick=async()=>{try{await navigator.clipboard.writeText(S.setsReport);$('#setscopied').textContent='Copied — paste it into the chat.'}catch(e){$('#setscopied').textContent='Copy blocked by the browser — use Download.'}};
+    $('#setsdl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([S.setsReport],{type:'application/json'}));a.download='new-sets-report.json';a.click()}}
+  for(const b of document.querySelectorAll('.setfit'))b.onclick=()=>{if(b.dataset.date<S.since)S.since=b.dataset.date; /* widen 'New since' so the whole set is inside the deck's New cards tab */ $('#since').value=S.since;try{localStorage.setItem('since',S.since)}catch(e){}S.scry={};S.tab='new';toggleSets(false);openDeck(b.dataset.slug)};
+  const at=today;for(const k in now)seen[k]={n:now[k],at:(seen[k]&&seen[k].n===now[k])?seen[k].at:at};try{localStorage.setItem('sets-seen',JSON.stringify(seen))}catch(e){}}
+function toggleSets(open){const p=$('#setspanel');p.hidden=!open;if(!open)return;
+  if(!p.dataset.built){p.dataset.built='1';p.innerHTML=`<h3>New sets</h3><p class="note">One update for everything new: the sets announced or released in the last four months, the new cards that fit each of your decks, and a check of every new card against the Playtest engine. Card text and prices come from Scryfall and refresh by themselves; <b>new mechanics do not</b> — the report below tells you which ones still need to be built.</p>
+   <div class="row"><button class="chip pri" id="setsgo">↻ Update now</button><button class="chip" id="setsclose">Close</button><span class="note" id="setsmsg"></span></div><div id="setsres"></div>`;
+   $('#setsclose').onclick=()=>toggleSets(false);
+   $('#setsgo').onclick=async()=>{const m=$('#setsmsg'),go=$('#setsgo');if(navigator.onLine===false){m.textContent='Offline — connect to update.';return}go.disabled=true;
+    try{try{await refreshData()}catch(e){} S.setsRes=await setsFetch(t=>{m.textContent=t});setsRender(S.setsRes);const t=new Date();m.textContent=`Updated ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`}
+    catch(e){m.textContent='Update failed: '+e.message+' — Scryfall may be busy; try again in a minute.'}finally{go.disabled=false}}}
+}
 function toggleCheck(open){const p=$('#checkpanel');p.hidden=!open;if(!open)return;
   const ds=S.index.filter(d=>!d.retired&&S.decks[d.slug]?.list?.length);
   p.innerHTML=`<h3>Rules check</h3><p class="note">Checks every card in your ${ds.length} saved list${ds.length===1?'':'s'} against the Playtest engine, line by line. <b>Not modelled</b>: the engine ignores that text. <b>Condition unverified</b>: the engine does something with the line, but it carries a condition or qualifier ("if", "that entered this turn", "with power 4 or greater"…) and no test proves the condition is respected — the kind of line where Force of Despair went wrong.</p>
@@ -1162,7 +1217,7 @@ function wire(){
   $('#cmode').onchange=()=>{S.cmode=$('#cmode').value;syncF();toHome()};
   $('#fclear').onclick=()=>{S.colors.clear();S.brackets=new Set(['2','3','4','cEDH']);syncF();toHome()};syncF();
   $('#q').oninput=()=>{S.q=$('#q').value.trim().toLowerCase();if((S.cur||!$('#play').hidden)&&S.q){showView('home')}renderHome()};
-  $('#offbtn').onclick=()=>toggleOff($('#offpanel').hidden);$('#addbtn').onclick=()=>toggleAdd($('#addpanel').hidden);$('#nav-play').onclick=openPlaytest;$('#nav-rep').onclick=()=>openReplays();$('#nav-decks').onclick=()=>{if(PT.table){PT.table.aborted=true;PT.table=null}showView('home');renderHome()};$('#expbtn').onclick=exportData;$('#exptxt').onclick=exportCardText;$('#syncbtn').onclick=()=>toggleSync($('#syncpanel').hidden);$('#checkbtn').onclick=()=>toggleCheck($('#checkpanel').hidden);$('#bulkbtn').onclick=()=>toggleBulk($('#bulkpanel').hidden);$('#impfile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};
+  $('#offbtn').onclick=()=>toggleOff($('#offpanel').hidden);$('#addbtn').onclick=()=>toggleAdd($('#addpanel').hidden);$('#nav-play').onclick=openPlaytest;$('#nav-rep').onclick=()=>openReplays();$('#nav-decks').onclick=()=>{if(PT.table){PT.table.aborted=true;PT.table=null}showView('home');renderHome()};$('#expbtn').onclick=exportData;$('#exptxt').onclick=exportCardText;$('#syncbtn').onclick=()=>toggleSync($('#syncpanel').hidden);$('#setsbtn').onclick=()=>toggleSets($('#setspanel').hidden);$('#checkbtn').onclick=()=>toggleCheck($('#checkpanel').hidden);$('#bulkbtn').onclick=()=>toggleBulk($('#bulkpanel').hidden);$('#impfile').onchange=e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''};
   let sortSaved=null,themeSaved=null;try{sortSaved=localStorage.getItem('sort');themeSaved=localStorage.getItem('theme')}catch(e){}
   S.sort=sortSaved||'name';$('#sort').value=S.sort;$('#sort').onchange=()=>{S.sort=$('#sort').value;try{localStorage.setItem('sort',S.sort)}catch(e){}renderHome()};
   const applyTheme=t=>{if(t==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);$('#theme').textContent='Theme: '+t};
